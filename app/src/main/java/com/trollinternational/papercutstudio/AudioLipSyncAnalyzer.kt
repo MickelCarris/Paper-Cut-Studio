@@ -6,6 +6,7 @@ import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class MouthState {
     MOUTH_CLOSED,
@@ -51,8 +52,8 @@ object AudioLipSyncAnalyzer {
                             audioFormat = buf.short.toInt() and 0xFFFF
                             channels = (buf.short.toInt() and 0xFFFF).coerceAtLeast(1)
                             sampleRate = buf.int.coerceAtLeast(8000)
-                            buf.int // byteRate
-                            buf.short // blockAlign
+                            buf.int
+                            buf.short
                             bitsPerSample = (buf.short.toInt() and 0xFFFF).coerceAtLeast(8)
                         }
                     }
@@ -119,12 +120,11 @@ object AudioLipSyncAnalyzer {
                 }
                 f += step
             }
-            val rms = if (count > 0) kotlin.math.sqrt(sumSq / count).toFloat() else 0f
+            val rms = if (count > 0) sqrt(sumSq / count).toFloat() else 0f
             env[b] = rms
             if (rms > peak) peak = rms
         }
 
-        // Normalize against peak with gentle floor so quiet WAVs still animate
         val scale = (1f / peak).coerceAtMost(8f)
         for (i in env.indices) {
             env[i] = (env[i] * scale).coerceIn(0f, 1f)
@@ -145,10 +145,9 @@ object AudioLipSyncAnalyzer {
             val idx = (p * (envelope.size - 1)).toInt().coerceIn(0, envelope.lastIndex)
             envelope[idx]
         } else {
-            // Natural speech-cadence pulse for offline TTS fallback
             val punctuationBoost = if (fallbackLine.contains('!') || fallbackLine.contains('?')) 0.16f else 0f
-            val syllableWave = abs(sin(p * Math.PI * 14.0)).toFloat()
-            val phraseGate = ((sin(p * Math.PI * 3.0) + 1f) * 0.5f).coerceIn(0.15f, 1f)
+            val syllableWave = abs(sin((p * Math.PI * 14.0).toFloat()))
+            val phraseGate = ((sin((p * Math.PI * 3.0).toFloat()) + 1f) * 0.5f).coerceIn(0.15f, 1f)
             ((syllableWave * 0.72f + phraseGate * 0.28f) + punctuationBoost).coerceIn(0f, 1f)
         }
 
