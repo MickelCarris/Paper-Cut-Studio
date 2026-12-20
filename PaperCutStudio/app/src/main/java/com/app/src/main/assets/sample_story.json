@@ -1,0 +1,134 @@
+{
+  "title": "Nigerian Mom vs American Mom — Remote Control",
+  "scenes": [
+    {
+      "sceneId": "s1_remote",
+      "durationSec": 4,
+      "speaker": "Nigerian Mom",
+      "line": "Did I tell you to touch that remote before finishing your chores?",
+      "voiceId": "af_heart",
+      "camera": "snap_zoom_face",
+      "background": "living_room",
+      "showCaptions": true,
+      "characters": [
+        {
+          "id": "nigerian_mom",
+          "name": "Nigerian Mom",
+          "x": 0.28,
+          "y": 0.64,
+          "scale": 1.04,
+          "flipX": false,
+          "expression": "raised_eyebrow",
+          "motion": "talk_bounce",
+          "isSpeaking": true
+        },
+        {
+          "id": "american_mom",
+          "name": "American Mom",
+          "x": 0.72,
+          "y": 0.64,
+          "scale": 0.98,
+          "flipX": true,
+          "expression": "shocked",
+          "motion": "recoil_back",
+          "isSpeaking": false
+        }
+      ],
+      "prop": {
+        "asset": "remote",
+        "startX": 0.50,
+        "startY": 0.72,
+        "endX": 0.34,
+        "endY": 0.50,
+        "scale": 1.0,
+        "rotation": -24.0
+      }
+    },
+    {
+      "sceneId": "s2_answer",
+      "durationSec": 4,
+      "speaker": "American Mom",
+      "line": "Oh honey, no worries, you can watch one cartoon and tell me your feelings!",
+      "voiceId": "am_liam",
+      "camera": "pan_left_to_right",
+      "background": "living_room",
+      "showCaptions": true,
+      "characters": [
+        {
+          "id": "nigerian_mom",
+          "name": "Nigerian Mom",
+          "x": 0.28,
+          "y": 0.64,
+          "scale": 0.98,
+          "flipX": false,
+          "expression": "angry",
+          "motion": "head_tilt",
+          "isSpeaking": false
+        },
+        {
+          "id": "american_mom",
+          "name": "American Mom",
+          "x": 0.72,
+          "y": 0.64,
+          "scale": 1.04,
+          "flipX": true,
+          "expression": "happy",
+          "motion": "talk_bounce",
+          "isSpeaking": true
+        }
+      ],
+      "prop": {
+        "asset": "phone",
+        "startX": 0.78,
+        "startY": 0.78,
+        "endX": 0.66,
+        "endY": 0.56,
+        "scale": 0.95,
+        "rotation": 12.0
+      }
+    },
+    {
+      "sceneId": "s3_punchline",
+      "durationSec": 4,
+      "speaker": "Nigerian Mom",
+      "line": "Feelings?! The Wi-Fi bill does not accept feelings!",
+      "voiceId": "af_heart",
+      "camera": "dramatic_shake",
+      "background": "living_room",
+      "showCaptions": true,
+      "characters": [
+        {
+          "id": "nigerian_mom",
+          "name": "Nigerian Mom",
+          "x": 0.30,
+          "y": 0.64,
+          "scale": 1.10,
+          "flipX": false,
+          "expression": "angry",
+          "motion": "angry_shake",
+          "isSpeaking": true
+        },
+        {
+          "id": "american_mom",
+          "name": "American Mom",
+          "x": 0.74,
+          "y": 0.64,
+          "scale": 0.96,
+          "flipX": true,
+          "expression": "sad",
+          "motion": "recoil_back",
+          "isSpeaking": false
+        }
+      ],
+      "prop": {
+        "asset": "test_paper",
+        "startX": 0.45,
+        "startY": 0.35,
+        "endX": 0.54,
+        "endY": 0.62,
+        "scale": 1.05,
+        "rotation": 18.0
+      }
+    }
+  ]
+}
