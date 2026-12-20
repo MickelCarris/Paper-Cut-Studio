@@ -14,10 +14,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack ZIP, patch MainActivity, and commit extracted files
+      - name: Unpack ZIP if still present
         run: |
           python3 - <<'EOF'
-          import re
           import zipfile
           from pathlib import Path
 
@@ -35,59 +34,22 @@ jobs:
                           target = Path(".") / rel
                           target.parent.mkdir(parents=True, exist_ok=True)
                           target.write_bytes(item.read_bytes())
-
-          for kt_file in Path("app/src").rglob("*.kt") if Path("app/src").exists() else []:
-              text = kt_file.read_text(encoding="utf-8")
-              if "TextToSpeech" in text:
-                  helper = '''
-          private fun speakSceneLine(tts: android.speech.tts.TextToSpeech, speaker: String, line: String) {
-              val cleanLine = line.replace(Regex("^\\\\s*${Regex.escape(speaker)}\\\\s*:\\\\s*", RegexOption.IGNORE_CASE), "").trim()
-              val (pitch, rate, preferFemale) = when (speaker.lowercase()) {
-                  "grandma" -> Triple(0.82f, 0.88f, true)
-                  "narrator" -> Triple(0.95f, 0.96f, false)
-                  else -> Triple(1.08f, 1.02f, true)
-              }
-              val chosenVoice = tts.voices?.firstOrNull { v ->
-                  val n = v.name.lowercase()
-                  val matchLang = v.locale.language == "en"
-                  val matchGender = if (preferFemale) {
-                      n.contains("female") || n.contains("f-") || n.contains("heart") || n.contains("tfs")
-                  } else {
-                      n.contains("male") || n.contains("m-") || n.contains("george") || n.contains("tms")
-                  }
-                  matchLang && matchGender && !v.networkConnectionRequired
-              }
-              if (chosenVoice != null) tts.voice = chosenVoice
-              tts.setPitch(pitch)
-              tts.setSpeechRate(rate)
-              tts.speak(cleanLine, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "scene_line")
-          }
-          '''
-                  text = re.sub(
-                      r'tts\.speak\(\s*([^,]+),\s*TextToSpeech\.QUEUE_FLUSH[^)]*\)',
-                      r'speakSceneLine(tts, currentSpeaker, \1)',
-                      text
-                  )
-                  if "fun speakSceneLine(" not in text:
-                      idx = text.rfind("}")
-                      if idx != -1:
-                          text = text[:idx] + helper + "\n}\n"
-                  kt_file.write_text(text, encoding="utf-8")
           EOF
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "Extract zip and apply TTS fix"
-            git push
-          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Render Kokoro scene WAVs if models exist
+        run: |
+          if [ -f "scripts/generate_kokoro_audio.py" ] && [ -f "kokoro-v1.0.onnx" ] && [ -f "voices-v1.0.bin" ]; then
+            pip install -q kokoro-onnx soundfile
+            python3 scripts/generate_kokoro_audio.py
+          else
+            echo "Kokoro ONNX files not in workspace; skipping WAV bake"
+          fi
 
       - name: Ensure Gradle Wrapper exists
         run: |
