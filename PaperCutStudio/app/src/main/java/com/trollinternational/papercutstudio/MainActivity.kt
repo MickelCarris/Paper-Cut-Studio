@@ -3,6 +3,7 @@ package com.trollinternational.papercutstudio
 import android.content.ContentValues
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -12,6 +13,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
@@ -26,15 +28,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var activeIndex = 0
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var cachedVoices: List<Voice> = emptyList()
+    private lateinit var kokoroPlayer: KokoroAudioPlayer
 
     private lateinit var previewView: ImageView
     private lateinit var infoText: TextView
+    private lateinit var captionText: TextView
     private lateinit var statusText: TextView
     private lateinit var makeVideoBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
+        kokoroPlayer = KokoroAudioPlayer(
+            context = this,
+            ttsProvider = { tts },
+            ttsReadyProvider = { ttsReady }
+        )
         scenes = DirectorEngine.loadStoryScenes(this)
         buildUi()
         renderPreview(0)
@@ -43,78 +53,153 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale.US
+            cachedVoices = tts?.voices
+                ?.filter { it.locale.language == "en" && !it.networkConnectionRequired }
+                ?.sortedBy { it.name }
+                ?: emptyList()
             ttsReady = true
         }
     }
 
+    private fun cardBg(fillHex: String, strokeHex: String? = null, radiusDp: Float = 16f): GradientDrawable {
+        val density = resources.displayMetrics.density
+        return GradientDrawable().apply {
+            setColor(Color.parseColor(fillHex))
+            cornerRadius = radiusDp * density
+            if (strokeHex != null) {
+                setStroke((1.5f * density).toInt(), Color.parseColor(strokeHex))
+            }
+        }
+    }
+
     private fun buildUi() {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#121212"))
+            setBackgroundColor(Color.parseColor("#F7F1E5"))
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 36)
+            setPadding(dp(18), dp(20), dp(18), dp(32))
         }
 
         val title = TextView(this).apply {
-            text = "PaperCut Studio — Auto Director"
-            textSize = 21f
+            text = "PaperCut Studio"
+            textSize = 24f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#FFD54F"))
+            setTextColor(Color.parseColor("#1E242B"))
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 0, 0, 12)
         }
 
-        previewView = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 460)
-                .apply { bottomMargin = 12 }
-            setBackgroundColor(Color.BLACK)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        val subtitle = TextView(this).apply {
+            text = "Warm Storyboard & Kokoro Voice Director"
+            textSize = 13f
+            setTextColor(Color.parseColor("#6B6257"))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(2), 0, dp(14))
         }
+
+        val previewCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg("#FFFDF9", "#D8CEBE", 18f)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+
+        val previewHeight = (resources.displayMetrics.widthPixels * 9f / 16f).toInt().coerceAtLeast(dp(190))
+        previewView = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, previewHeight)
+            setBackgroundColor(Color.parseColor("#EFE7D8"))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            clipToOutline = true
+        }
+
+        captionText = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.parseColor("#1E242B"))
+            setBackgroundColor(Color.parseColor("#F3ECE0"))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+
+        previewCard.addView(previewView)
+        previewCard.addView(captionText)
 
         infoText = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.WHITE)
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3B424C"))
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 0, 0, 12)
+            setPadding(0, 0, 0, dp(12))
         }
 
         val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             weightSum = 3f
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { bottomMargin = 12 }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
         }
-        val prevBtn = Button(this).apply {
-            text = "Prev Scene"
-            setOnClickListener {
+
+        fun makeNavButton(label: String, onClick: () -> Unit): Button {
+            return Button(this).apply {
+                text = label
+                textSize = 13f
+                isAllCaps = false
+                setTextColor(Color.parseColor("#1E242B"))
+                background = cardBg("#FFFDF9", "#C7B9A5", 12f)
+                setOnClickListener { onClick() }
+            }
+        }
+
+        val prevBtn = makeNavButton("Prev Scene") {
+            if (scenes.isNotEmpty()) {
+                kokoroPlayer.stop()
                 activeIndex = (activeIndex - 1).coerceAtLeast(0)
                 renderPreview(activeIndex)
             }
         }
-        val voiceBtn = Button(this).apply {
-            text = "Test Voice"
-            setOnClickListener { speakScene(scenes[activeIndex]) }
+        val voiceBtn = makeNavButton("Test Voice") {
+            if (scenes.isNotEmpty()) speakScene(scenes[activeIndex])
         }
-        val nextBtn = Button(this).apply {
-            text = "Next Scene"
-            setOnClickListener {
+        val nextBtn = makeNavButton("Next Scene") {
+            if (scenes.isNotEmpty()) {
+                kokoroPlayer.stop()
                 activeIndex = (activeIndex + 1).coerceAtMost(scenes.lastIndex)
                 renderPreview(activeIndex)
             }
         }
-        listOf(prevBtn, voiceBtn, nextBtn).forEach {
-            it.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                .apply { marginEnd = 6 }
-            navRow.addView(it)
+
+        listOf(prevBtn, voiceBtn, nextBtn).forEachIndexed { idx, btn ->
+            btn.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (idx < 2) marginEnd = dp(8)
+            }
+            navRow.addView(btn)
         }
 
         makeVideoBtn = Button(this).apply {
             text = "Make Paper-Cut Video (MP4)"
-            setBackgroundColor(Color.parseColor("#FFD54F"))
-            setTextColor(Color.parseColor("#121212"))
+            textSize = 15f
+            isAllCaps = false
             setTypeface(null, Typeface.BOLD)
+            background = cardBg("#C85A32", null, 14f)
+            setTextColor(Color.parseColor("#FFFDF9"))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(54)
+            )
             setOnClickListener {
+                if (scenes.isEmpty()) return@setOnClickListener
+                kokoroPlayer.stop()
                 makeVideoBtn.isEnabled = false
                 statusText.text = "Rendering animated paper-cut MP4..."
                 thread {
@@ -135,15 +220,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         statusText = TextView(this).apply {
-            text = "Loaded ${scenes.size} scenes + cast sheets"
+            text = "Loaded ${scenes.size} scenes • Ready for Kokoro WAVs"
             textSize = 13f
-            setTextColor(Color.parseColor("#FFD54F"))
+            setTextColor(Color.parseColor("#2F6F5E"))
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 16, 0, 0)
+            setPadding(0, dp(14), 0, 0)
         }
 
         root.addView(title)
-        root.addView(previewView)
+        root.addView(subtitle)
+        root.addView(previewCard)
         root.addView(infoText)
         root.addView(navRow)
         root.addView(makeVideoBtn)
@@ -152,25 +238,86 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setContentView(scroll)
     }
 
+    private fun stripSpeakerPrefix(raw: String, characterName: String, characterKey: String): String {
+        var cleaned = raw.trim()
+        val prefixes = listOfNotNull(characterName, characterKey)
+            .map { Regex.escape(it.trim()) }
+            .filter { it.isNotEmpty() }
+
+        for (prefix in prefixes) {
+            cleaned = cleaned.replace(
+                Regex("^\\s*$prefix\\s*[:\\-–—]+\\s*", RegexOption.IGNORE_CASE),
+                ""
+            )
+        }
+        cleaned = cleaned.replace(Regex("^[A-Za-z0-9_ ]{1,24}\\s*:\\s*"), "")
+        return cleaned.trim().ifEmpty { raw.trim() }
+    }
+
     private fun renderPreview(index: Int) {
         if (scenes.isEmpty()) return
         val s = scenes[index]
+        val spokenLine = stripSpeakerPrefix(s.caption, s.characterName, s.characterKey)
         infoText.text = "Scene ${index + 1}/${scenes.size} • ${s.characterName} (${s.expression}) • ${s.speakerId}"
+        captionText.text = "“$spokenLine”"
         val bmp = DirectorEngine.renderPaperCutFrame(this, 640, 360, s, 0.35f)
         previewView.setImageBitmap(bmp)
     }
 
-    private fun speakScene(scene: DirectorScene) {
-        if (!ttsReady) return
-        when (scene.speakerId) {
-            "af_heart" -> { tts?.setSpeechRate(1.05f); tts?.setPitch(1.18f) }
-            "am_liam" -> { tts?.setSpeechRate(1.08f); tts?.setPitch(1.12f) }
-            "bm_george" -> { tts?.setSpeechRate(0.90f); tts?.setPitch(0.86f) }
-            "am_puck" -> { tts?.setSpeechRate(1.15f); tts?.setPitch(1.24f) }
-            else -> { tts?.setSpeechRate(1.0f); tts?.setPitch(1.0f) }
+    private fun pickVoiceForRole(speakerId: String, characterName: String, characterKey: String): Voice? {
+        if (cachedVoices.isEmpty()) return null
+        val roleText = "${speakerId.lowercase()} ${characterName.lowercase()} ${characterKey.lowercase()}"
+        val isMaleRole = roleText.contains("george") ||
+            roleText.contains("liam") ||
+            roleText.contains("puck") ||
+            roleText.contains("am_") ||
+            roleText.contains("bm_") ||
+            roleText.contains("father") ||
+            roleText.contains("grandfather") ||
+            roleText.contains("boy") ||
+            roleText.contains("narrator")
+
+        val candidates = if (isMaleRole) {
+            cachedVoices.filter { v ->
+                val n = v.name.lowercase()
+                n.contains("male") || n.contains("-m-") || n.contains("#male") || n.contains("tms")
+            }.ifEmpty { cachedVoices }
+        } else {
+            cachedVoices.filter { v ->
+                val n = v.name.lowercase()
+                n.contains("female") || n.contains("-f-") || n.contains("#female") || n.contains("tfs")
+            }.ifEmpty { cachedVoices }
         }
-        tts?.speak(scene.caption, TextToSpeech.QUEUE_FLUSH, null, scene.characterKey)
-        statusText.text = "Voice: ${scene.speakerId} (${scene.characterName})"
+
+        val slotIndex = when (speakerId.lowercase()) {
+            "af_heart" -> 0
+            "am_liam" -> 1
+            "bm_george" -> 2
+            "am_puck" -> 3
+            else -> kotlin.math.abs(characterKey.hashCode())
+        }
+        return candidates[slotIndex % candidates.size]
+    }
+
+    private fun speakScene(scene: DirectorScene) {
+        tts?.let { engine ->
+            val (rate, pitch) = when (scene.speakerId.lowercase()) {
+                "af_heart" -> 1.03f to 1.16f
+                "am_liam" -> 1.05f to 0.92f
+                "bm_george" -> 0.88f to 0.78f
+                "am_puck" -> 1.14f to 1.25f
+                else -> 1.0f to 1.0f
+            }
+            pickVoiceForRole(scene.speakerId, scene.characterName, scene.characterKey)?.let { voice ->
+                engine.voice = voice
+            }
+            engine.setSpeechRate(rate)
+            engine.setPitch(pitch)
+        }
+
+        kokoroPlayer.playScene(activeIndex, scene) { label ->
+            statusText.text = label
+        }
     }
 
     private fun exportVideo(sceneList: List<DirectorScene>): String {
@@ -259,6 +406,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        kokoroPlayer.stop()
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
