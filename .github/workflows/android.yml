@@ -42,13 +42,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Render Kokoro scene WAVs if models exist
+      - name: Download & bake Kokoro scene WAVs
+        env:
+          KOKORO_MODEL_URL: ${{ secrets.KOKORO_MODEL_URL }}
+          KOKORO_VOICES_URL: ${{ secrets.KOKORO_VOICES_URL }}
         run: |
+          if [ -n "$KOKORO_MODEL_URL" ] && [ -n "$KOKORO_VOICES_URL" ]; then
+            curl -fsSL "$KOKORO_MODEL_URL" -o kokoro-v1.0.onnx
+            curl -fsSL "$KOKORO_VOICES_URL" -o voices-v1.0.bin
+          fi
+
           if [ -f "scripts/generate_kokoro_audio.py" ] && [ -f "kokoro-v1.0.onnx" ] && [ -f "voices-v1.0.bin" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng libsndfile1
             pip install -q kokoro-onnx soundfile
-            python3 scripts/generate_kokoro_audio.py
+            KOKORO_MODEL=kokoro-v1.0.onnx KOKORO_VOICES=voices-v1.0.bin python3 scripts/generate_kokoro_audio.py
+            ls -lh app/src/main/assets/audio/ || true
           else
-            echo "Kokoro ONNX files not in workspace; skipping WAV bake"
+            echo "Kokoro models missing; APK will use fallback TTS until WAVs are added."
           fi
 
       - name: Ensure Gradle Wrapper exists
