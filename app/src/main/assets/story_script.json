@@ -1,0 +1,53 @@
+{
+  "title": "The Watching Banyan of Thanga Vidhai",
+  "width": 1280,
+  "height": 720,
+  "fps": 15,
+  "scenes": [
+    {
+      "character": "grandma",
+      "speaker": "bm_george",
+      "expression": "speaking",
+      "location": "banyan_night",
+      "motion": "slow_zoom",
+      "caption": "Grandma: Never light a lamp before the watching banyan.",
+      "durationSec": 4
+    },
+    {
+      "character": "malli",
+      "speaker": "af_heart",
+      "expression": "curious",
+      "location": "golden_tree",
+      "motion": "pan_right",
+      "caption": "Malli: Paati, why does the golden eye blink at us?",
+      "durationSec": 4
+    },
+    {
+      "character": "bala",
+      "speaker": "am_liam",
+      "expression": "surprised",
+      "location": "banyan_night",
+      "motion": "bob",
+      "caption": "Bala: Wait... did that root just move on its own?",
+      "durationSec": 4
+    },
+    {
+      "character": "kaakai",
+      "speaker": "am_puck",
+      "expression": "smirking",
+      "location": "golden_tree",
+      "motion": "hop",
+      "caption": "Kaakai: Relax, kid, it only blinks when someone lies.",
+      "durationSec": 4
+    },
+    {
+      "character": "murugan",
+      "speaker": "am_michael",
+      "expression": "serious",
+      "location": "banyan_night",
+      "motion": "slow_zoom",
+      "caption": "Murugan: Keep your promise to the village, and dawn stays safe.",
+      "durationSec": 4
+    }
+  ]
+}

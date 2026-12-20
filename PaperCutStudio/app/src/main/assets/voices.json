@@ -1,0 +1,34 @@
+{
+  "voices": [
+    {
+      "id": "am_michael",
+      "label": "Male (Narrator / Murugan)",
+      "speed": 1.0,
+      "pitch": 1.0
+    },
+    {
+      "id": "af_heart",
+      "label": "Female (Malli)",
+      "speed": 1.05,
+      "pitch": 1.18
+    },
+    {
+      "id": "am_liam",
+      "label": "Young (Bala)",
+      "speed": 1.08,
+      "pitch": 1.12
+    },
+    {
+      "id": "bm_george",
+      "label": "Old / Elder (Grandma)",
+      "speed": 0.9,
+      "pitch": 0.86
+    },
+    {
+      "id": "am_puck",
+      "label": "Comedy (Kaakai)",
+      "speed": 1.15,
+      "pitch": 1.24
+    }
+  ]
+}

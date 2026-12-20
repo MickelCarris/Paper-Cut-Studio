@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.PaperCutStudio" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#FFD54F</item>
+        <item name="colorPrimaryVariant">#FFB300</item>
+        <item name="colorOnPrimary">#121212</item>
+        <item name="android:statusBarColor">#0D0F18</item>
+        <item name="android:windowBackground">#121212</item>
+    </style>
+</resources>
