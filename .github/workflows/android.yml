@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -54,9 +56,18 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Upload Debug APK Artifact
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: PaperCutStudio-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+      - name: Publish Debug APK to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          APK_PATH=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          echo "Found APK: $APK_PATH"
+          TAG="papercut-latest"
+          gh release delete "$TAG" --repo "$REPO" --yes || true
+          git tag -d "$TAG" || true
+          git push origin ":refs/tags/$TAG" || true
+          gh release create "$TAG" "$APK_PATH" \
+            --repo "$REPO" \
+            --title "PaperCut Studio Debug APK" \
+            --notes "Automated debug build from GitHub Actions."
