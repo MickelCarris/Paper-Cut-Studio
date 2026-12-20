@@ -14,25 +14,73 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack ZIP if present at repo root
+      - name: Unpack ZIP, patch MainActivity, and commit extracted files
         run: |
-          if [ -f "PaperCutStudio-Director-GitHub.zip" ]; then
-            python3 - <<'EOF'
+          python3 - <<'EOF'
+          import re
           import zipfile
           from pathlib import Path
-          with zipfile.ZipFile("PaperCutStudio-Director-GitHub.zip", "r") as zf:
-              zf.extractall(".")
-          nested = Path("PaperCutStudio")
-          if nested.is_dir():
-              for item in nested.rglob("*"):
-                  if item.is_file():
-                      rel = item.relative_to(nested)
-                      if str(rel) == ".github/workflows/android.yml":
-                          continue
-                      target = Path(".") / rel
-                      target.parent.mkdir(parents=True, exist_ok=True)
-                      target.write_bytes(item.read_bytes())
+
+          zip_path = next(Path(".").glob("*.zip"), None)
+          if zip_path:
+              with zipfile.ZipFile(zip_path, "r") as zf:
+                  zf.extractall(".")
+              nested = Path("PaperCutStudio")
+              if nested.is_dir():
+                  for item in nested.rglob("*"):
+                      if item.is_file():
+                          rel = item.relative_to(nested)
+                          if str(rel) == ".github/workflows/android.yml":
+                              continue
+                          target = Path(".") / rel
+                          target.parent.mkdir(parents=True, exist_ok=True)
+                          target.write_bytes(item.read_bytes())
+
+          for kt_file in Path("app/src").rglob("*.kt") if Path("app/src").exists() else []:
+              text = kt_file.read_text(encoding="utf-8")
+              if "TextToSpeech" in text:
+                  helper = '''
+          private fun speakSceneLine(tts: android.speech.tts.TextToSpeech, speaker: String, line: String) {
+              val cleanLine = line.replace(Regex("^\\\\s*${Regex.escape(speaker)}\\\\s*:\\\\s*", RegexOption.IGNORE_CASE), "").trim()
+              val (pitch, rate, preferFemale) = when (speaker.lowercase()) {
+                  "grandma" -> Triple(0.82f, 0.88f, true)
+                  "narrator" -> Triple(0.95f, 0.96f, false)
+                  else -> Triple(1.08f, 1.02f, true)
+              }
+              val chosenVoice = tts.voices?.firstOrNull { v ->
+                  val n = v.name.lowercase()
+                  val matchLang = v.locale.language == "en"
+                  val matchGender = if (preferFemale) {
+                      n.contains("female") || n.contains("f-") || n.contains("heart") || n.contains("tfs")
+                  } else {
+                      n.contains("male") || n.contains("m-") || n.contains("george") || n.contains("tms")
+                  }
+                  matchLang && matchGender && !v.networkConnectionRequired
+              }
+              if (chosenVoice != null) tts.voice = chosenVoice
+              tts.setPitch(pitch)
+              tts.setSpeechRate(rate)
+              tts.speak(cleanLine, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "scene_line")
+          }
+          '''
+                  text = re.sub(
+                      r'tts\.speak\(\s*([^,]+),\s*TextToSpeech\.QUEUE_FLUSH[^)]*\)',
+                      r'speakSceneLine(tts, currentSpeaker, \1)',
+                      text
+                  )
+                  if "fun speakSceneLine(" not in text:
+                      idx = text.rfind("}")
+                      if idx != -1:
+                          text = text[:idx] + helper + "\n}\n"
+                  kt_file.write_text(text, encoding="utf-8")
           EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract zip and apply TTS fix"
+            git push
           fi
 
       - name: Set up JDK 17
@@ -40,11 +88,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Verify pre-installed Android SDK
-        run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          ls -la "${ANDROID_HOME:-/usr/local/lib/android/sdk}"
 
       - name: Ensure Gradle Wrapper exists
         run: |
@@ -62,7 +105,6 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           APK_PATH=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
-          echo "Found APK: $APK_PATH"
           TAG="papercut-latest"
           gh release delete "$TAG" --repo "$REPO" --yes || true
           git tag -d "$TAG" || true
