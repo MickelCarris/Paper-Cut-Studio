@@ -71,6 +71,21 @@ object DirectorEngine {
         return result
     }
 
+    private fun stripSpeakerPrefix(raw: String, characterName: String, characterKey: String): String {
+        var cleaned = raw.trim()
+        listOf(characterName, characterKey)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { prefix ->
+                cleaned = cleaned.replace(
+                    Regex("^\\s*${Regex.escape(prefix)}\\s*[:\\-–—]+\\s*", RegexOption.IGNORE_CASE),
+                    ""
+                )
+            }
+        cleaned = cleaned.replace(Regex("^[A-Za-z0-9_ ]{1,24}\\s*:\\s*"), "")
+        return cleaned.trim().ifEmpty { raw.trim() }
+    }
+
     fun renderPaperCutFrame(
         context: Context,
         width: Int,
@@ -82,7 +97,8 @@ object DirectorEngine {
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // 1. Location background with Ken Burns motion
+        // 1. Warm parchment background + location artwork with Ken Burns motion
+        canvas.drawColor(Color.parseColor("#F7F1E5"))
         val bgBmp = decodeAssetBitmap(context, scene.locationAsset, width, height)
         if (bgBmp != null) {
             val scale = when (scene.motion) {
@@ -104,15 +120,16 @@ object DirectorEngine {
             canvas.drawBitmap(scaled, dx, dy, paint)
             scaled.recycle()
             bgBmp.recycle()
-        } else {
-            canvas.drawColor(Color.parseColor("#11162E"))
         }
 
-        // 2. Paper-cutout vignette / framing border
+        // 2. Warm paper-cutout framing border
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 18f
-        paint.color = Color.argb(180, 255, 213, 79)
-        canvas.drawRect(12f, 12f, width - 12f, height - 12f, paint)
+        paint.strokeWidth = 14f
+        paint.color = Color.parseColor("#FFFDF9")
+        canvas.drawRect(10f, 10f, width - 10f, height - 10f, paint)
+        paint.strokeWidth = 4f
+        paint.color = Color.parseColor("#C7B9A5")
+        canvas.drawRect(18f, 18f, width - 18f, height - 18f, paint)
         paint.style = Paint.Style.FILL
 
         // 3. Character cutout cropped from character sheet + paper drop shadow
@@ -136,15 +153,15 @@ object DirectorEngine {
             val dstTop = (height * 0.16f + bobOffset).toInt()
             val dstRect = Rect(dstLeft, dstTop, dstLeft + cutoutW, dstTop + cutoutH)
 
-            // Paper shadow card
-            paint.color = Color.argb(150, 0, 0, 0)
+            // Soft paper shadow
+            paint.color = Color.argb(90, 40, 30, 20)
             canvas.drawRoundRect(
-                RectF(dstLeft + 14f, dstTop + 16f, dstLeft + cutoutW + 14f, dstTop + cutoutH + 16f),
+                RectF(dstLeft + 10f, dstTop + 12f, dstLeft + cutoutW + 10f, dstTop + cutoutH + 12f),
                 24f, 24f, paint
             )
 
             // Cream paper backing
-            paint.color = Color.parseColor("#FAF3E0")
+            paint.color = Color.parseColor("#FFFDF9")
             canvas.drawRoundRect(
                 RectF(dstLeft - 6f, dstTop - 6f, dstLeft + cutoutW + 6f, dstTop + cutoutH + 6f),
                 22f, 22f, paint
@@ -154,29 +171,35 @@ object DirectorEngine {
             sheetBmp.recycle()
         }
 
-        // 4. Cast & expression badge
-        val badgeText = "${scene.characterName.uppercase()} • ${scene.expression.uppercase()} • ${scene.speakerId}"
-        paint.color = Color.argb(220, 17, 22, 46)
-        canvas.drawRoundRect(RectF(width * 0.42f, 36f, width * 0.95f, 92f), 14f, 14f, paint)
-        paint.color = Color.parseColor("#FFD54F")
-        paint.textSize = 26f
+        // 4. Cast & expression paper tag
+        val badgeText = "${scene.characterName.uppercase()} • ${scene.expression.uppercase()}"
+        paint.color = Color.argb(235, 255, 253, 249)
+        canvas.drawRoundRect(RectF(width * 0.44f, 34f, width * 0.94f, 88f), 14f, 14f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = Color.parseColor("#D8CEBE")
+        canvas.drawRoundRect(RectF(width * 0.44f, 34f, width * 0.94f, 88f), 14f, 14f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.parseColor("#C85A32")
+        paint.textSize = 24f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(badgeText, width * 0.44f, 74f, paint)
+        canvas.drawText(badgeText, width * 0.46f, 69f, paint)
 
-        // 5. Subtitle paper strip at bottom
-        if (scene.caption.isNotBlank()) {
+        // 5. Warm paper subtitle strip at bottom (no speaker-name prefix)
+        val cleanCaption = stripSpeakerPrefix(scene.caption, scene.characterName, scene.characterKey)
+        if (cleanCaption.isNotBlank()) {
             val stripTop = height * 0.81f
-            val stripBottom = height * 0.95f
-            paint.color = Color.argb(235, 10, 12, 22)
-            canvas.drawRect(width * 0.05f, stripTop, width * 0.95f, stripBottom, paint)
+            val stripBottom = height * 0.94f
+            paint.color = Color.argb(242, 255, 253, 249)
+            canvas.drawRoundRect(RectF(width * 0.05f, stripTop, width * 0.95f, stripBottom), 12f, 12f, paint)
 
-            paint.color = Color.parseColor("#FFF8E1")
+            paint.color = Color.parseColor("#1E242B")
             paint.textAlign = Paint.Align.CENTER
-            paint.textSize = 34f
+            paint.textSize = 30f
             canvas.drawText(
-                scene.caption.take(78),
+                cleanCaption.take(76),
                 width / 2f,
-                stripTop + (stripBottom - stripTop) * 0.66f,
+                stripTop + (stripBottom - stripTop) * 0.65f,
                 paint
             )
             paint.textAlign = Paint.Align.LEFT
